@@ -172,9 +172,9 @@ check('dayToken', function () {
 // ── форматы ──────────────────────────────────────────────────────────────
 check('formatDigest: шапка, фильтры, сортировка', function () {
   const text = format.formatDigest(events, MSK_16_30_WED, settings);
-  assert.ok(text.indexOf('Ключевые события Среда - 25.11.2026 (UTC +3):') === 0);
-  assert.ok(text.indexOf('🔴 🇺🇸 США - Индекс потребительских цен м/м - 16:30') !== -1);
-  assert.ok(text.indexOf('🟡 🇪🇺 ЕС - Розничные продажи м/м - 16:30') !== -1);
+  assert.ok(text.indexOf('<b>Ключевые события Среда - 25.11.2026 (UTC +3):</b>') === 0);
+  assert.ok(text.indexOf('🔴 🇺🇸 США - Индекс потребительских цен м/м - <b>16:30</b>') !== -1);
+  assert.ok(text.indexOf('🟡 🇪🇺 ЕС - Розничные продажи м/м - <b>16:30</b>') !== -1);
   assert.ok(text.indexOf('FOMC') === -1); // Low не показываем
   assert.ok(text.indexOf('Праздничный день') === -1); // праздник не в дневном дайджесте
 });
@@ -203,8 +203,8 @@ check('formatResults: ✅ / ❌ / ⚪', function () {
   const retail = parsed.list.filter(function (e) { return e.title === 'Retail Sales m/m'; })[0];
 
   const text = format.formatResults([cpi, gdp, retail]);
-  assert.ok(text.indexOf('❗ Результаты событий:') === 0);
-  assert.ok(text.indexOf(' - 16:30 (UTC +3):') !== -1);
+  assert.ok(text.indexOf('<b>❗ Результаты событий:</b>') === 0);
+  assert.ok(text.indexOf(' - <b>16:30</b> (UTC +3):') !== -1);
   assert.ok(text.indexOf('Факт: 0.5% ❌') !== -1);
   assert.ok(text.indexOf('Факт: 3.6% ✅') !== -1);
   assert.ok(text.indexOf('Факт: 0.4% ⚪') !== -1);
@@ -215,13 +215,13 @@ check('formatWeeklyDigest: понедельник, дни, праздник', fu
   const actuals = details.parseHtml(html);
   // соберём события недели из фида + факты не нужны для недельного дайджеста
   const text = format.formatWeeklyDigest(events, MSK_09_00_MON, settings);
-  assert.ok(text.indexOf('#календарь') === 0);
+  assert.ok(text.indexOf('<b>#календарь</b>') === 0);
   assert.ok(text.indexOf('Ключевые события недели:') !== -1);
   assert.ok(text.indexOf('Понедельник - 23.11.2026 (UTC +3):') !== -1);
   assert.ok(text.indexOf('Среда - 25.11.2026 (UTC +3):') !== -1);
   assert.ok(text.indexOf('Пятница - 27.11.2026 (UTC +3):') !== -1);
-  assert.ok(text.indexOf('🟢 🇺🇸 США - Праздничный день - All Day') !== -1);
-  assert.ok(text.indexOf('🟡 🇪🇺 ЕС - Розничные продажи м/м - 16:30') !== -1);
+  assert.ok(text.indexOf('🟢 🇺🇸 США - Праздничный день - <b>All Day</b>') !== -1);
+  assert.ok(text.indexOf('🟡 🇪🇺 ЕС - Розничные продажи м/м - <b>16:30</b>') !== -1);
   assert.ok(actuals.list.length === 4);
 });
 
@@ -267,6 +267,19 @@ check('inferDirection и знак результата', function () {
   };
   const text = format.formatResults([claims]);
   assert.ok(text.indexOf('Факт: 189K ✅') !== -1);
+});
+
+check('HTML: экранирование названий', function () {
+  const ev = {
+    currency: 'USD',
+    title: 'Test & <CPI>',
+    impact: 'High',
+    ms: MSK_16_30_WED,
+    forecast: '0.1%',
+    previous: '0.2%'
+  };
+  const text = format.formatDigest([ev], MSK_16_30_WED, settings);
+  assert.ok(text.indexOf('Test &amp; &lt;CPI&gt;') !== -1);
 });
 
 check('splitMessage: не длиннее 3800', function () {

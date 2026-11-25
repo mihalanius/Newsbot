@@ -3,6 +3,16 @@
 const util = require('./util');
 const tr = require('./translate');
 
+// Telegram HTML: жирным — заголовки, дни недели и время событий.
+
+function bold(text) {
+  return '<b>' + text + '</b>';
+}
+
+function esc(text) {
+  return util.escapeHtml(text);
+}
+
 function impactAllowed(impact, settings) {
   const list = Array.isArray(settings.impacts) ? settings.impacts : ['High'];
   const norm = String(impact || '').toLowerCase();
@@ -39,7 +49,7 @@ function sortByTime(events) {
 
 function eventName(ev) {
   const c = tr.countryInfo(ev.currency);
-  return c.flag + ' ' + c.name + ' - ' + tr.translateTitle(ev.title);
+  return c.flag + ' ' + esc(c.name) + ' - ' + esc(tr.translateTitle(ev.title));
 }
 
 function eventTime(ev) {
@@ -60,19 +70,22 @@ function formatDigest(events, nowMs, settings) {
   if (!list.length) return null;
 
   const lines = list.map(function (ev) {
-    return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + eventTime(ev);
+    return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + bold(eventTime(ev));
   });
 
   let text =
-    'Ключевые события ' +
-    util.weekdayRu(nowMs) +
-    ' - ' +
-    util.formatDateRu(nowMs) +
-    ' (UTC +3):\n\n' +
+    bold(
+      'Ключевые события ' +
+        util.weekdayRu(nowMs) +
+        ' - ' +
+        util.formatDateRu(nowMs) +
+        ' (UTC +3):'
+    ) +
+    '\n\n' +
     lines.join('\n');
 
   const footer = String(settings.footer == null ? '' : settings.footer).trim();
-  if (footer) text += '\n\n' + footer;
+  if (footer) text += '\n\n' + esc(footer);
   return text;
 }
 
@@ -87,17 +100,21 @@ function formatReminder(events, settings) {
       ' ' +
       eventName(ev) +
       ' - ' +
-      eventTime(ev) +
+      bold(eventTime(ev)) +
       ' (UTC +3)\n' +
       'Предыдущее: ' +
-      util.formatValue(ev.previous) +
+      esc(util.formatValue(ev.previous)) +
       '\n' +
       'Прогноз: ' +
-      util.formatValue(ev.forecast)
+      esc(util.formatValue(ev.forecast))
     );
   });
 
-  return '❗ Напоминаю, менее чем через ' + minutes + ' ' + pluralMinutes(minutes) + ':\n\n' + blocks.join('\n\n');
+  return (
+    bold('❗ Напоминаю, менее чем через ' + minutes + ' ' + pluralMinutes(minutes) + ':') +
+    '\n\n' +
+    blocks.join('\n\n')
+  );
 }
 
 function formatResults(events) {
@@ -109,31 +126,31 @@ function formatResults(events) {
     return (
       eventName(ev) +
       ' - ' +
-      eventTime(ev) +
+      bold(eventTime(ev)) +
       ' (UTC +3):\n' +
       'Предыдущее: ' +
-      util.formatValue(ev.previous) +
+      esc(util.formatValue(ev.previous)) +
       '\n' +
       'Прогноз: ' +
-      util.formatValue(ev.forecast) +
+      esc(util.formatValue(ev.forecast)) +
       '\n' +
       'Факт: ' +
-      util.formatValue(ev.actual) +
+      esc(util.formatValue(ev.actual)) +
       ' ' +
       cmp.mark
     );
   });
 
-  return '❗ Результаты событий:\n\n' + blocks.join('\n\n');
+  return bold('❗ Результаты событий:') + '\n\n' + blocks.join('\n\n');
 }
 
 function formatMissing(events) {
   const list = sortByTime(events);
   if (!list.length) return null;
   const lines = list.map(function (ev) {
-    return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + eventTime(ev);
+    return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + bold(eventTime(ev));
   });
-  return '❗ Факт не опубликован:\n\n' + lines.join('\n');
+  return bold('❗ Факт не опубликован:') + '\n\n' + lines.join('\n');
 }
 
 function isHoliday(ev) {
@@ -142,7 +159,15 @@ function isHoliday(ev) {
 
 function holidayLine(ev) {
   const c = tr.countryInfo(ev.currency);
-  return tr.impactIcon('holiday') + ' ' + c.flag + ' ' + c.name + ' - Праздничный день - All Day';
+  return (
+    tr.impactIcon('holiday') +
+    ' ' +
+    c.flag +
+    ' ' +
+    esc(c.name) +
+    ' - Праздничный день - ' +
+    bold('All Day')
+  );
 }
 
 function formatWeeklyDigest(events, nowMs, settings) {
@@ -175,14 +200,22 @@ function formatWeeklyDigest(events, nowMs, settings) {
     const dayMs = util.parseMskDateTime(day, '00:00');
     const lines = sortByTime(byDay[day]).map(function (ev) {
       if (isHoliday(ev)) return holidayLine(ev);
-      return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + eventTime(ev);
+      return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + bold(eventTime(ev));
     });
     parts.push(
-      util.weekdayRu(dayMs) + ' - ' + util.formatDateRu(dayMs) + ' (UTC +3):\n' + lines.join('\n')
+      bold(util.weekdayRu(dayMs) + ' - ' + util.formatDateRu(dayMs) + ' (UTC +3):') +
+        '\n' +
+        lines.join('\n')
     );
   });
 
-  return '#календарь\nКлючевые события недели:\n\n' + parts.join('\n\n');
+  return (
+    bold('#календарь') +
+    '\n' +
+    bold('Ключевые события недели:') +
+    '\n\n' +
+    parts.join('\n\n')
+  );
 }
 
 // Telegram: не больше 4096 символов на сообщение. Режем по строкам.

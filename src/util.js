@@ -160,6 +160,15 @@ function formatValue(value) {
   return s ? s : '—';
 }
 
+// Экранирование для Telegram HTML parse_mode.
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function sleep(ms) {
   return new Promise(function (resolve) {
     setTimeout(resolve, ms);
@@ -183,5 +192,6 @@ module.exports = {
   comparisonMark: comparisonMark,
   inferDirection: inferDirection,
   formatValue: formatValue,
+  escapeHtml: escapeHtml,
   sleep: sleep
 };
