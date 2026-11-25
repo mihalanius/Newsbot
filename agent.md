@@ -415,6 +415,8 @@ pm2 logs news-bot --lines 30 --nostream
 
 **На сервере:** `/root/news-bot/` — та же структура; PM2-процесс `news-bot`, порт 3005.
 
+**GitHub:** https://github.com/mihalanius/Newsbot — ветка `master`, удалённый `origin` настроен (HTTPS, Credential Manager).
+
 **Связанные проекты:** TW Alert — `D:\OpenCode_Arhive\TW Alert\agent.md` (та же инфраструктура: VPS, PM2, `.env`);
 общие правила — `D:\DSH\Context.md`.
 
@@ -429,3 +431,4 @@ pm2 logs news-bot --lines 30 --nostream
 - **25.11.2026** — получены токен и канал; бот @news_ff_bot добавлен админом в «Forex News Bot» (@forexbot_news). Отправлены тест-сообщение, дневной дайджест и живое напоминание по PCE. Локальный процесс остановлен — ждём деплой на VPS.
 - **25.11.2026, вечер** — деплой на VPS `2.27.86.202`: `/root/news-bot`, PM2 `news-bot` (порт 3005), `pm2 startup` + `pm2 save`. FF JSON отдал 429 → добавлен XML-фолбэк. FF HTML — 403 и с сервера, поэтому факты переведены на TradingView + матчер `src/match.js`. Отправлены результаты по 3 событиям (Core PCE, ВВП, индекс цен ВВП). Тестов стало 24.
 - **25.11.2026, позже** — по разрешению пользователя поставлены `python3-pip` и `curl_cffi`; FF HTML снова доступен (162 КБ, 22 события, 16 фактов). Парсер исправлен под `window.calendarComponentStates[1] = { days: [...] }` (неквотированный ключ). Факты теперь из FF с задержкой 1–3 мин, TradingView — запасной. Тестов 26.
+- **25.11.2026** — создан git-репозиторий, первый коммит `368ed2a`; запушен на GitHub `mihalanius/Newsbot` (ветка `master`).
