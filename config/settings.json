@@ -24,6 +24,9 @@
   "weeklyDigestTime": "09:00",
   "weeklyDigestCatchUpHours": 6,
   "weeklyIncludeHolidays": true,
-  "quietHours": null,
+  "quietHours": [
+    0,
+    7
+  ],
   "footer": ""
 }
