@@ -190,7 +190,7 @@ check('formatReminder', function () {
   const ev = events.filter(function (e) { return e.title === 'CPI m/m'; })[0];
   const text = format.formatReminder([ev], settings);
   assert.ok(text.indexOf('менее чем через 15 минут') !== -1);
-  assert.ok(text.indexOf('(UTC +3)') !== -1);
+  assert.ok(text.indexOf('<b>25.11.2026 16:30</b> (UTC +3)') !== -1);
   assert.ok(text.indexOf('Предыдущее: 0.4%') !== -1);
   assert.ok(text.indexOf('Прогноз: 0.3%') !== -1);
 });
@@ -204,7 +204,7 @@ check('formatResults: ✅ / ❌ / ⚪', function () {
 
   const text = format.formatResults([cpi, gdp, retail]);
   assert.ok(text.indexOf('<b>❗ Результаты событий:</b>') === 0);
-  assert.ok(text.indexOf(' - <b>16:30</b> (UTC +3):') !== -1);
+  assert.ok(text.indexOf(' - <b>25.11.2026 16:30</b> (UTC +3):') !== -1);
   assert.ok(text.indexOf('Факт: 0.5% ❌') !== -1);
   assert.ok(text.indexOf('Факт: 3.6% ✅') !== -1);
   assert.ok(text.indexOf('Факт: 0.4% ⚪') !== -1);
@@ -217,9 +217,9 @@ check('formatWeeklyDigest: понедельник, дни, праздник', fu
   const text = format.formatWeeklyDigest(events, MSK_09_00_MON, settings);
   assert.ok(text.indexOf('<b>#календарь</b>') === 0);
   assert.ok(text.indexOf('Ключевые события недели:') !== -1);
-  assert.ok(text.indexOf('Понедельник - 23.11.2026 (UTC +3):') !== -1);
-  assert.ok(text.indexOf('Среда - 25.11.2026 (UTC +3):') !== -1);
-  assert.ok(text.indexOf('Пятница - 27.11.2026 (UTC +3):') !== -1);
+  assert.ok(text.indexOf('<b>Понедельник - 23.11.2026 (UTC +3):</b>') !== -1);
+  assert.ok(text.indexOf('<b>Среда - 25.11.2026 (UTC +3):</b>') !== -1);
+  assert.ok(text.indexOf('<b>Пятница - 27.11.2026 (UTC +3):</b>') !== -1);
   assert.ok(text.indexOf('🟢 🇺🇸 США - Праздничный день - <b>All Day</b>') !== -1);
   assert.ok(text.indexOf('🟡 🇪🇺 ЕС - Розничные продажи м/м - <b>16:30</b>') !== -1);
   assert.ok(actuals.list.length === 4);

@@ -56,6 +56,11 @@ function eventTime(ev) {
   return util.mskParts(ev.ms).timeStr;
 }
 
+// Дата и время события — оба жирным (для напоминаний и результатов).
+function eventWhen(ev) {
+  return bold(util.formatDateRu(ev.ms) + ' ' + eventTime(ev));
+}
+
 function pluralMinutes(n) {
   const abs = Math.abs(Number(n)) % 100;
   const last = abs % 10;
@@ -100,7 +105,7 @@ function formatReminder(events, settings) {
       ' ' +
       eventName(ev) +
       ' - ' +
-      bold(eventTime(ev)) +
+      eventWhen(ev) +
       ' (UTC +3)\n' +
       'Предыдущее: ' +
       esc(util.formatValue(ev.previous)) +
@@ -126,7 +131,7 @@ function formatResults(events) {
     return (
       eventName(ev) +
       ' - ' +
-      bold(eventTime(ev)) +
+      eventWhen(ev) +
       ' (UTC +3):\n' +
       'Предыдущее: ' +
       esc(util.formatValue(ev.previous)) +
@@ -148,7 +153,7 @@ function formatMissing(events) {
   const list = sortByTime(events);
   if (!list.length) return null;
   const lines = list.map(function (ev) {
-    return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + bold(eventTime(ev));
+    return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + eventWhen(ev);
   });
   return bold('❗ Факт не опубликован:') + '\n\n' + lines.join('\n');
 }
