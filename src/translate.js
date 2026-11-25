@@ -96,6 +96,7 @@ const TITLES = {
   'Official Bank Rate': 'Официальная ставка Банка Англии',
   'BOE Gov Bailey Speaks': 'Выступление главы Банка Англии Бейли',
   'BOE Monetary Policy Report': 'Отчёт Банка Англии по монетарной политике',
+  'Monetary Policy Report Hearings': 'Слушания по отчёту о монетарной политике',
   'BOJ Policy Rate': 'Ставка Банка Японии',
   'BOJ Press Conference': 'Пресс-конференция Банка Японии',
   'Tokyo Core CPI y/y': 'Базовый CPI Токио г/г',
@@ -110,6 +111,10 @@ const TITLES = {
   // Германия, Франция, Испания
   'German ifo Business Climate': 'Индекс делового климата ifo (Германия)',
   'German ZEW Economic Sentiment': 'Индекс экономических ожиданий ZEW (Германия)',
+  'German Flash Manufacturing PMI': 'Немецкий индекс деловой активности в производственном секторе (сводный)',
+  'German Flash Services PMI': 'Немецкий индекс деловой активности в сфере услуг (сводный)',
+  'German Flash Composite PMI': 'Немецкий сводный индекс деловой активности (сводный)',
+  'French Flash Composite PMI': 'Французский сводный индекс деловой активности (сводный)',
   'German Prelim CPI m/m': 'Предварительный CPI Германии м/м',
   'German Final GDP q/q': 'Финальный ВВП Германии кв/кв',
   'German Unemployment Change': 'Изменение безработицы Германии',
