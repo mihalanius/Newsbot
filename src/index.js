@@ -12,6 +12,7 @@ const match = require('./match');
 const store = require('./store');
 const telegram = require('./telegram');
 const util = require('./util');
+const bot = require('./bot');
 
 const START_MS = Date.now();
 const TICK_MS = 30 * 1000;
@@ -689,6 +690,7 @@ function main() {
   startServer();
   tick();
   setInterval(tick, TICK_MS);
+  bot.start(runtime);
 
   process.on('SIGINT', function () {
     saveState();

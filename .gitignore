@@ -1,4 +1,6 @@
 .env
 data/state.json
+data/users.json
+data/bot-state.json
 logs/
 node_modules/

@@ -2,21 +2,11 @@
 
 const https = require('https');
 
-// Отправка сообщения в Telegram без внешних библиотек.
-// Токен и chat_id приходят из .env (config.getRuntime()).
-function sendMessage(text, options) {
-  const opts = options || {};
-  const token = opts.token;
-  const chatId = opts.chatId;
+// Обёртка над Telegram Bot API без внешних библиотек.
+function api(method, payload, token, timeoutMs) {
   if (!token) return Promise.reject(new Error('TELEGRAM_TOKEN не задан в .env'));
-  if (!chatId) return Promise.reject(new Error('TELEGRAM_CHANNEL_ID не задан в .env'));
-
-  const payload = JSON.stringify({
-    chat_id: chatId,
-    text: text,
-    parse_mode: 'HTML',
-    disable_web_page_preview: true
-  });
+  const body = JSON.stringify(payload || {});
+  const timeout = timeoutMs || 20000;
 
   return new Promise(function (resolve, reject) {
     const req = https.request(
@@ -24,13 +14,13 @@ function sendMessage(text, options) {
         protocol: 'https:',
         hostname: 'api.telegram.org',
         port: 443,
-        path: '/bot' + token + '/sendMessage',
+        path: '/bot' + token + '/' + method,
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(payload)
+          'Content-Length': Buffer.byteLength(body)
         },
-        timeout: 20000
+        timeout: timeout
       },
       function (res) {
         const chunks = [];
@@ -38,15 +28,15 @@ function sendMessage(text, options) {
           chunks.push(c);
         });
         res.on('end', function () {
-          const body = Buffer.concat(chunks).toString('utf8');
+          const raw = Buffer.concat(chunks).toString('utf8');
           let data = null;
           try {
-            data = JSON.parse(body);
+            data = JSON.parse(raw);
           } catch (e) {
             // оставим null
           }
           if (data && data.ok) {
-            resolve(data.result || {});
+            resolve(data.result);
             return;
           }
           const desc = data && data.description ? data.description : 'HTTP ' + res.statusCode;
@@ -61,11 +51,55 @@ function sendMessage(text, options) {
     req.on('error', function (err) {
       reject(err);
     });
-    req.write(payload);
+    req.write(body);
     req.end();
   });
 }
 
+function sendMessage(text, options) {
+  const opts = options || {};
+  if (!opts.chatId) return Promise.reject(new Error('Не задан chat_id'));
+
+  const payload = {
+    chat_id: opts.chatId,
+    text: text,
+    parse_mode: 'HTML',
+    disable_web_page_preview: true
+  };
+  if (opts.replyMarkup) payload.reply_markup = opts.replyMarkup;
+  return api('sendMessage', payload, opts.token);
+}
+
+function getUpdates(offset, timeoutSec, token) {
+  return api(
+    'getUpdates',
+    {
+      offset: offset || 0,
+      timeout: timeoutSec || 25,
+      allowed_updates: ['message', 'callback_query']
+    },
+    token,
+    ((timeoutSec || 25) + 15) * 1000
+  );
+}
+
+function answerCallbackQuery(id, text, token) {
+  return api(
+    'answerCallbackQuery',
+    { callback_query_id: id, text: text || '' },
+    token,
+    10000
+  );
+}
+
+function deleteWebhook(token) {
+  return api('deleteWebhook', {}, token, 10000);
+}
+
 module.exports = {
-  sendMessage: sendMessage
+  api: api,
+  sendMessage: sendMessage,
+  getUpdates: getUpdates,
+  answerCallbackQuery: answerCallbackQuery,
+  deleteWebhook: deleteWebhook
 };

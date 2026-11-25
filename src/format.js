@@ -3,7 +3,7 @@
 const util = require('./util');
 const tr = require('./translate');
 
-// Telegram HTML: жирным — заголовки, дни недели и время событий.
+// Telegram HTML: жирным — заголовки, дни недели, даты и время событий.
 
 function bold(text) {
   return '<b>' + text + '</b>';
@@ -11,6 +11,17 @@ function bold(text) {
 
 function esc(text) {
   return util.escapeHtml(text);
+}
+
+function resolveOptions(options) {
+  const o = options || {};
+  const offsetMinutes =
+    o.offsetMinutes == null ? util.MSK_OFFSET_MINUTES : Number(o.offsetMinutes);
+  return {
+    offsetMinutes: offsetMinutes,
+    label: util.tzLabel(offsetMinutes),
+    includeHolidays: o.includeHolidays === true
+  };
 }
 
 function impactAllowed(impact, settings) {
@@ -34,10 +45,11 @@ function filterAllowed(events, settings) {
   });
 }
 
-function eventsForMskDay(events, ms) {
-  const dateStr = util.mskDateStr(ms);
+function eventsForMskDay(events, ms, options) {
+  const o = resolveOptions(options);
+  const dateStr = util.dateStrAt(ms, o.offsetMinutes);
   return events.filter(function (ev) {
-    return util.mskDateStr(ev.ms) === dateStr;
+    return util.dateStrAt(ev.ms, o.offsetMinutes) === dateStr;
   });
 }
 
@@ -52,13 +64,15 @@ function eventName(ev) {
   return c.flag + ' ' + esc(c.name) + ' - ' + esc(tr.translateTitle(ev.title));
 }
 
-function eventTime(ev) {
-  return util.mskParts(ev.ms).timeStr;
+function eventTime(ev, options) {
+  const o = resolveOptions(options);
+  return util.partsAt(ev.ms, o.offsetMinutes).timeStr;
 }
 
 // Дата и время события — оба жирным (для напоминаний и результатов).
-function eventWhen(ev) {
-  return bold(util.formatDateRu(ev.ms) + ' ' + eventTime(ev));
+function eventWhen(ev, options) {
+  const o = resolveOptions(options);
+  return bold(util.formatDateAt(ev.ms, o.offsetMinutes) + ' ' + eventTime(ev, o));
 }
 
 function pluralMinutes(n) {
@@ -68,94 +82,6 @@ function pluralMinutes(n) {
   if (last === 1) return 'минуту';
   if (last >= 2 && last <= 4) return 'минуты';
   return 'минут';
-}
-
-function formatDigest(events, nowMs, settings) {
-  const list = sortByTime(eventsForMskDay(filterAllowed(events, settings), nowMs));
-  if (!list.length) return null;
-
-  const lines = list.map(function (ev) {
-    return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + bold(eventTime(ev));
-  });
-
-  let text =
-    bold(
-      'Ключевые события ' +
-        util.weekdayRu(nowMs) +
-        ' - ' +
-        util.formatDateRu(nowMs) +
-        ' (UTC +3):'
-    ) +
-    '\n\n' +
-    lines.join('\n');
-
-  const footer = String(settings.footer == null ? '' : settings.footer).trim();
-  if (footer) text += '\n\n' + esc(footer);
-  return text;
-}
-
-function formatReminder(events, settings) {
-  const list = sortByTime(events);
-  if (!list.length) return null;
-
-  const minutes = Number(settings.reminderMinutes) || 15;
-  const blocks = list.map(function (ev) {
-    return (
-      tr.impactIcon(ev.impact) +
-      ' ' +
-      eventName(ev) +
-      ' - ' +
-      eventWhen(ev) +
-      ' (UTC +3)\n' +
-      'Предыдущее: ' +
-      esc(util.formatValue(ev.previous)) +
-      '\n' +
-      'Прогноз: ' +
-      esc(util.formatValue(ev.forecast))
-    );
-  });
-
-  return (
-    bold('❗ Напоминаю, менее чем через ' + minutes + ' ' + pluralMinutes(minutes) + ':') +
-    '\n\n' +
-    blocks.join('\n\n')
-  );
-}
-
-function formatResults(events) {
-  const list = sortByTime(events);
-  if (!list.length) return null;
-
-  const blocks = list.map(function (ev) {
-    const cmp = util.comparisonMark(ev.actual, ev.forecast, ev.betterWorse, util.inferDirection(ev.title));
-    return (
-      eventName(ev) +
-      ' - ' +
-      eventWhen(ev) +
-      ' (UTC +3):\n' +
-      'Предыдущее: ' +
-      esc(util.formatValue(ev.previous)) +
-      '\n' +
-      'Прогноз: ' +
-      esc(util.formatValue(ev.forecast)) +
-      '\n' +
-      'Факт: ' +
-      esc(util.formatValue(ev.actual)) +
-      ' ' +
-      cmp.mark
-    );
-  });
-
-  return bold('❗ Результаты событий:') + '\n\n' + blocks.join('\n\n');
-}
-
-function formatMissing(events) {
-  const list = sortByTime(events);
-  if (!list.length) return null;
-  const lines = list.map(function (ev) {
-    return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + eventWhen(ev);
-  });
-  return bold('❗ Факт не опубликован:') + '\n\n' + lines.join('\n');
 }
 
 function isHoliday(ev) {
@@ -175,8 +101,125 @@ function holidayLine(ev) {
   );
 }
 
-function formatWeeklyDigest(events, nowMs, settings) {
-  const start = util.mskWeekStartMs(nowMs);
+function formatDigest(events, nowMs, settings, options) {
+  const o = resolveOptions(options);
+  const dayStr = util.dateStrAt(nowMs, o.offsetMinutes);
+
+  let list = filterAllowed(events, settings).filter(function (ev) {
+    return util.dateStrAt(ev.ms, o.offsetMinutes) === dayStr;
+  });
+
+  if (o.includeHolidays) {
+    const extra = events.filter(function (ev) {
+      return (
+        isHoliday(ev) &&
+        util.dateStrAt(ev.ms, o.offsetMinutes) === dayStr &&
+        list.indexOf(ev) === -1
+      );
+    });
+    list = list.concat(extra);
+  }
+
+  if (!list.length) return null;
+  list = sortByTime(list);
+
+  const lines = list.map(function (ev) {
+    if (isHoliday(ev)) return holidayLine(ev);
+    return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + bold(eventTime(ev, o));
+  });
+
+  let text =
+    bold(
+      'Ключевые события ' +
+        util.weekdayAt(nowMs, o.offsetMinutes) +
+        ' - ' +
+        util.formatDateAt(nowMs, o.offsetMinutes) +
+        ' (' +
+        o.label +
+        '):'
+    ) +
+    '\n\n' +
+    lines.join('\n');
+
+  const footer = String(settings.footer == null ? '' : settings.footer).trim();
+  if (footer) text += '\n\n' + esc(footer);
+  return text;
+}
+
+function formatReminder(events, settings, options) {
+  const o = resolveOptions(options);
+  const list = sortByTime(events);
+  if (!list.length) return null;
+
+  const minutes = Number(settings.reminderMinutes) || 15;
+  const blocks = list.map(function (ev) {
+    return (
+      tr.impactIcon(ev.impact) +
+      ' ' +
+      eventName(ev) +
+      ' - ' +
+      eventWhen(ev, o) +
+      ' (' +
+      o.label +
+      ')\n' +
+      'Предыдущее: ' +
+      esc(util.formatValue(ev.previous)) +
+      '\n' +
+      'Прогноз: ' +
+      esc(util.formatValue(ev.forecast))
+    );
+  });
+
+  return (
+    bold('❗ Напоминаю, менее чем через ' + minutes + ' ' + pluralMinutes(minutes) + ':') +
+    '\n\n' +
+    blocks.join('\n\n')
+  );
+}
+
+function formatResults(events, options) {
+  const o = resolveOptions(options);
+  const list = sortByTime(events);
+  if (!list.length) return null;
+
+  const blocks = list.map(function (ev) {
+    const cmp = util.comparisonMark(ev.actual, ev.forecast, ev.betterWorse, util.inferDirection(ev.title));
+    return (
+      eventName(ev) +
+      ' - ' +
+      eventWhen(ev, o) +
+      ' (' +
+      o.label +
+      '):\n' +
+      'Предыдущее: ' +
+      esc(util.formatValue(ev.previous)) +
+      '\n' +
+      'Прогноз: ' +
+      esc(util.formatValue(ev.forecast)) +
+      '\n' +
+      'Факт: ' +
+      esc(util.formatValue(ev.actual)) +
+      ' ' +
+      cmp.mark
+    );
+  });
+
+  return bold('❗ Результаты событий:') + '\n\n' + blocks.join('\n\n');
+}
+
+function formatMissing(events, options) {
+  const o = resolveOptions(options);
+  const list = sortByTime(events);
+  if (!list.length) return null;
+  const lines = list.map(function (ev) {
+    return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + eventWhen(ev, o);
+  });
+  return bold('❗ Факт не опубликован:') + '\n\n' + lines.join('\n');
+}
+
+function formatWeeklyDigest(events, nowMs, settings, options) {
+  const o = resolveOptions(options);
+  const start = util.weekStartAt(nowMs, o.offsetMinutes);
   const end = start + 7 * 24 * 60 * 60 * 1000;
 
   const impacts = Array.isArray(settings.impacts) ? settings.impacts.slice() : ['High'];
@@ -194,7 +237,7 @@ function formatWeeklyDigest(events, nowMs, settings) {
 
   const byDay = {};
   inWeek.forEach(function (ev) {
-    const day = util.mskDateStr(ev.ms);
+    const day = util.dateStrAt(ev.ms, o.offsetMinutes);
     if (!byDay[day]) byDay[day] = [];
     byDay[day].push(ev);
   });
@@ -202,13 +245,20 @@ function formatWeeklyDigest(events, nowMs, settings) {
   const days = Object.keys(byDay).sort();
   const parts = [];
   days.forEach(function (day) {
-    const dayMs = util.parseMskDateTime(day, '00:00');
+    const dayMs = util.parseDateTimeAt(day, '00:00', o.offsetMinutes);
     const lines = sortByTime(byDay[day]).map(function (ev) {
       if (isHoliday(ev)) return holidayLine(ev);
-      return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + bold(eventTime(ev));
+      return tr.impactIcon(ev.impact) + ' ' + eventName(ev) + ' - ' + bold(eventTime(ev, o));
     });
     parts.push(
-      bold(util.weekdayRu(dayMs) + ' - ' + util.formatDateRu(dayMs) + ' (UTC +3):') +
+      bold(
+        util.weekdayAt(dayMs, o.offsetMinutes) +
+          ' - ' +
+          util.formatDateAt(dayMs, o.offsetMinutes) +
+          ' (' +
+          o.label +
+          '):'
+      ) +
         '\n' +
         lines.join('\n')
     );

@@ -16,8 +16,10 @@ const format = require('../src/format');
 const store = require('../src/store');
 const config = require('../src/config');
 const match = require('../src/match');
+const bot = require('../src/bot');
 
 let tests = 0;
+const asyncChecks = [];
 
 function check(name, fn) {
   tests++;
@@ -27,6 +29,11 @@ function check(name, fn) {
     console.error('FAIL: ' + name);
     throw e;
   }
+}
+
+function checkAsync(name, fn) {
+  tests++;
+  asyncChecks.push({ name: name, fn: fn });
 }
 
 const MSK_16_30_WED = 1795613400000; // 2026-11-25 16:30 МСК
@@ -334,4 +341,144 @@ check('pluralMinutes', function () {
   assert.strictEqual(format.pluralMinutes(15), 'минут');
 });
 
-console.log('OK: ' + tests + ' тестов пройдено');
+check('parseUtcOffset и tzLabel', function () {
+  assert.strictEqual(util.parseUtcOffset('+3'), 180);
+  assert.strictEqual(util.parseUtcOffset('UTC+3'), 180);
+  assert.strictEqual(util.parseUtcOffset('-5'), -300);
+  assert.strictEqual(util.parseUtcOffset('+5:30'), 330);
+  assert.strictEqual(util.parseUtcOffset('abc'), null);
+  assert.strictEqual(util.parseUtcOffset('+15'), null);
+  assert.strictEqual(util.tzLabel(180), 'UTC +3');
+  assert.strictEqual(util.tzLabel(0), 'UTC +0');
+  assert.strictEqual(util.tzLabel(330), 'UTC +5:30');
+  assert.strictEqual(util.partsAt(MSK_16_30_WED, 0).timeStr, '13:30');
+});
+
+check('formatDigest: часовой пояс пользователя', function () {
+  const text = format.formatDigest(events, MSK_16_30_WED, settings, { offsetMinutes: 0, includeHolidays: true });
+  assert.ok(text.indexOf('(UTC +0):') !== -1);
+  assert.ok(text.indexOf('- <b>13:30</b>') !== -1);
+});
+
+checkAsync('bot: /start', async function () {
+  const u = memUsers();
+  const sent = [];
+  const ctx = makeCtx(u, sent, feedEvents());
+  await bot.handleUpdate({ message: { chat: { id: 1 }, text: '/start' } }, ctx);
+  assert.ok(sent[0].text.indexOf('Добро пожаловать') !== -1);
+  assert.strictEqual(u.get(1).lastDaily, '2026-11-25');
+});
+
+checkAsync('bot: /set_utc +5', async function () {
+  const u = memUsers();
+  const sent = [];
+  const ctx = makeCtx(u, sent, feedEvents());
+  await bot.handleUpdate({ message: { chat: { id: 2 }, text: '/set_utc +5' } }, ctx);
+  assert.strictEqual(u.get(2).utcOffsetMinutes, 300);
+  assert.ok(sent[sent.length - 1].text.indexOf('UTC +5') !== -1);
+});
+
+checkAsync('bot: /set_news_type (callback)', async function () {
+  const u = memUsers();
+  const sent = [];
+  let answered = 0;
+  const ctx = makeCtx(u, sent, feedEvents());
+  ctx.answerCallback = async function () {
+    answered++;
+  };
+  await bot.handleUpdate(
+    { callback_query: { id: 'q', from: { id: 3 }, message: { chat: { id: 3 } }, data: 'news:high' } },
+    ctx
+  );
+  assert.strictEqual(u.get(3).newsType, 'high');
+  assert.strictEqual(answered, 1);
+});
+
+checkAsync('bot: /daily_news в UTC+0', async function () {
+  const u = memUsers();
+  u.update(4, { utcOffsetMinutes: 0 });
+  const sent = [];
+  const ctx = makeCtx(u, sent, feedEvents());
+  await bot.handleUpdate({ message: { chat: { id: 4 }, text: '/daily_news' } }, ctx);
+  const text = sent[sent.length - 1].text;
+  assert.ok(text.indexOf('(UTC +0):') !== -1);
+  assert.ok(text.indexOf('- <b>13:30</b>') !== -1);
+});
+
+checkAsync('bot: ежедневная рассылка в 09:00', async function () {
+  const u = memUsers();
+  u.update(5, { utcOffsetMinutes: 180 });
+  const sent = [];
+  const ctx = makeCtx(u, sent, feedEvents());
+  ctx.now = function () {
+    return Date.UTC(2026, 10, 25, 6, 5); // 09:05 МСК
+  };
+  await bot.notifyDaily(ctx);
+  assert.strictEqual(sent.length, 1);
+  assert.strictEqual(u.get(5).lastDaily, '2026-11-25');
+});
+
+// ── заглушки для тестов бота ─────────────────────────────────────────────
+function memUsers() {
+  const map = {};
+  return {
+    get: function (id) {
+      const key = String(id);
+      const raw = map[key] || {};
+      return {
+        id: key,
+        utcOffsetMinutes: Number(raw.utcOffsetMinutes) || 0,
+        newsType: raw.newsType === 'high' ? 'high' : 'all',
+        lastDaily: String(raw.lastDaily || '')
+      };
+    },
+    update: function (id, patch) {
+      const key = String(id);
+      map[key] = Object.assign({}, this.get(key), patch || {});
+      return this.get(key);
+    },
+    all: function () {
+      const self = this;
+      return Object.keys(map).map(function (id) {
+        return self.get(id);
+      });
+    }
+  };
+}
+
+function makeCtx(userStore, sent, feedList) {
+  return {
+    users: userStore,
+    now: function () {
+      return MSK_16_30_WED;
+    },
+    getEvents: async function () {
+      return { events: feedList };
+    },
+    reply: async function (chatId, text, markup) {
+      sent.push({ chatId: chatId, text: text, markup: markup });
+    },
+    answerCallback: async function () {}
+  };
+}
+
+async function runAsyncChecks() {
+  for (let i = 0; i < asyncChecks.length; i++) {
+    const t = asyncChecks[i];
+    try {
+      await t.fn();
+    } catch (e) {
+      console.error('FAIL: ' + t.name);
+      throw e;
+    }
+  }
+}
+
+runAsyncChecks()
+  .then(function () {
+    console.log('OK: ' + tests + ' тестов пройдено');
+  })
+  .catch(function (e) {
+    console.error(e && e.stack ? e.stack : e);
+    process.exit(1);
+  });

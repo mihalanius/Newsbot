@@ -1,9 +1,8 @@
 'use strict';
 
 // Москва — UTC+3 круглый год (перехода на летнее время нет с 2014).
-// Фиксированное смещение выбрано сознательно: не зависим от ICU/Intl,
-// работает одинаково на любом Node и не ломается на старых сборках.
-const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
+const MSK_OFFSET_MINUTES = 180;
+const MSK_OFFSET_MS = MSK_OFFSET_MINUTES * 60 * 1000;
 
 const WEEKDAYS_RU = [
   'Воскресенье',
@@ -20,9 +19,9 @@ function pad2(n) {
   return n < 10 ? '0' + n : String(n);
 }
 
-// Разбирает момент времени (мс) в компоненты по МСК.
-function mskParts(ms) {
-  const d = new Date(Number(ms) + MSK_OFFSET_MS);
+// Разбирает момент времени (мс) в компоненты по заданному смещению от UTC (в минутах).
+function partsAt(ms, offsetMinutes) {
+  const d = new Date(Number(ms) + Number(offsetMinutes) * 60 * 1000);
   const year = d.getUTCFullYear();
   const month = d.getUTCMonth() + 1;
   const day = d.getUTCDate();
@@ -41,40 +40,96 @@ function mskParts(ms) {
   };
 }
 
+function mskParts(ms) {
+  return partsAt(ms, MSK_OFFSET_MINUTES);
+}
+
+function dateStrAt(ms, offsetMinutes) {
+  return partsAt(ms, offsetMinutes).dateStr;
+}
+
 function mskDateStr(ms) {
-  return mskParts(ms).dateStr;
+  return dateStrAt(ms, MSK_OFFSET_MINUTES);
+}
+
+function dayStartAt(ms, offsetMinutes) {
+  const p = partsAt(ms, offsetMinutes);
+  return Date.UTC(p.year, p.month - 1, p.day) - offsetMinutes * 60 * 1000;
 }
 
 function mskDayStartMs(ms) {
-  const p = mskParts(ms);
-  return Date.UTC(p.year, p.month - 1, p.day) - MSK_OFFSET_MS;
+  return dayStartAt(ms, MSK_OFFSET_MINUTES);
 }
 
-// Начало недели (понедельник 00:00 МСК) для момента ms.
-function mskWeekStartMs(ms) {
-  const p = mskParts(ms);
+// Начало недели (понедельник 00:00) для момента ms в заданном часовом поясе.
+function weekStartAt(ms, offsetMinutes) {
+  const p = partsAt(ms, offsetMinutes);
   const daysSinceMonday = (p.dayOfWeek + 6) % 7;
-  return mskDayStartMs(ms) - daysSinceMonday * 24 * 60 * 60 * 1000;
+  return dayStartAt(ms, offsetMinutes) - daysSinceMonday * 24 * 60 * 60 * 1000;
 }
 
-// "HH:MM" (МСК) + дата "YYYY-MM-DD" -> мс UTC.
-function parseMskDateTime(dateStr, hhmm) {
+function mskWeekStartMs(ms) {
+  return weekStartAt(ms, MSK_OFFSET_MINUTES);
+}
+
+// "HH:MM" + дата "YYYY-MM-DD" -> мс UTC (время локальное для offsetMinutes).
+function parseDateTimeAt(dateStr, hhmm, offsetMinutes) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr));
   const t = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm));
   if (!m || !t) return null;
   const h = Number(t[1]);
   const min = Number(t[2]);
   if (h > 23 || min > 59) return null;
-  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), h, min) - MSK_OFFSET_MS;
+  return (
+    Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), h, min) -
+    Number(offsetMinutes) * 60 * 1000
+  );
+}
+
+function parseMskDateTime(dateStr, hhmm) {
+  return parseDateTimeAt(dateStr, hhmm, MSK_OFFSET_MINUTES);
+}
+
+function weekdayAt(ms, offsetMinutes) {
+  return WEEKDAYS_RU[partsAt(ms, offsetMinutes).dayOfWeek];
 }
 
 function weekdayRu(ms) {
-  return WEEKDAYS_RU[mskParts(ms).dayOfWeek];
+  return weekdayAt(ms, MSK_OFFSET_MINUTES);
+}
+
+function formatDateAt(ms, offsetMinutes) {
+  const p = partsAt(ms, offsetMinutes);
+  return pad2(p.day) + '.' + pad2(p.month) + '.' + p.year;
 }
 
 function formatDateRu(ms) {
-  const p = mskParts(ms);
-  return pad2(p.day) + '.' + pad2(p.month) + '.' + p.year;
+  return formatDateAt(ms, MSK_OFFSET_MINUTES);
+}
+
+// Подпись пояса: 180 -> "UTC +3", -300 -> "UTC -5", 330 -> "UTC +5:30".
+function tzLabel(offsetMinutes) {
+  const n = Number(offsetMinutes);
+  const sign = n >= 0 ? '+' : '-';
+  const abs = Math.abs(n);
+  const hours = Math.floor(abs / 60);
+  const minutes = abs % 60;
+  return 'UTC ' + sign + hours + (minutes ? ':' + pad2(minutes) : '');
+}
+
+// Разбор пользовательского ввода: "UTC+3", "+3", "3", "-5", "5:30", "UTC-05:00".
+function parseUtcOffset(input) {
+  let s = String(input == null ? '' : input).trim().toUpperCase();
+  s = s.replace(/^UTC\s*/, '').replace(/\s+/g, '');
+  const m = /^([+-]?)(\d{1,2})(?::?(\d{2}))?$/.exec(s);
+  if (!m) return null;
+  const sign = m[1] === '-' ? -1 : 1;
+  const hours = Number(m[2]);
+  const minutes = Number(m[3] || 0);
+  if (hours > 14 || minutes > 59) return null;
+  const total = sign * (hours * 60 + minutes);
+  if (total < -12 * 60 || total > 14 * 60) return null;
+  return total;
 }
 
 function normalizeTitle(title) {
@@ -176,9 +231,19 @@ function sleep(ms) {
 }
 
 module.exports = {
+  MSK_OFFSET_MINUTES: MSK_OFFSET_MINUTES,
   MSK_OFFSET_MS: MSK_OFFSET_MS,
   WEEKDAYS_RU: WEEKDAYS_RU,
   pad2: pad2,
+  partsAt: partsAt,
+  dateStrAt: dateStrAt,
+  dayStartAt: dayStartAt,
+  weekStartAt: weekStartAt,
+  parseDateTimeAt: parseDateTimeAt,
+  weekdayAt: weekdayAt,
+  formatDateAt: formatDateAt,
+  tzLabel: tzLabel,
+  parseUtcOffset: parseUtcOffset,
   mskParts: mskParts,
   mskDateStr: mskDateStr,
   mskDayStartMs: mskDayStartMs,
