@@ -215,7 +215,7 @@ function formatWeeklyDigest(events, nowMs, settings) {
   });
 
   return (
-    bold('#календарь') +
+    bold('📆 #календарь') +
     '\n' +
     bold('Ключевые события недели:') +
     '\n\n' +

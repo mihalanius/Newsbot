@@ -215,7 +215,7 @@ check('formatWeeklyDigest: понедельник, дни, праздник', fu
   const actuals = details.parseHtml(html);
   // соберём события недели из фида + факты не нужны для недельного дайджеста
   const text = format.formatWeeklyDigest(events, MSK_09_00_MON, settings);
-  assert.ok(text.indexOf('<b>#календарь</b>') === 0);
+  assert.ok(text.indexOf('<b>📆 #календарь</b>') === 0);
   assert.ok(text.indexOf('Ключевые события недели:') !== -1);
   assert.ok(text.indexOf('<b>Понедельник - 23.11.2026 (UTC +3):</b>') !== -1);
   assert.ok(text.indexOf('<b>Среда - 25.11.2026 (UTC +3):</b>') !== -1);
