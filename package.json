@@ -1,0 +1,14 @@
+{
+  "name": "news-bot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Telegram-бот экономического календаря Forex Factory: дайджест, напоминания, результаты",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node test/run.js"
+  },
+  "engines": {
+    "node": ">=12"
+  }
+}

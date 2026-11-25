@@ -1,0 +1,75 @@
+{
+  "status": "ok",
+  "result": [
+    {
+      "title": "Core PCE Price Index MoM",
+      "country": "US",
+      "currency": "USD",
+      "importance": 1,
+      "date": "2026-11-25T13:30:00.000Z",
+      "actual": 0.4,
+      "actualRaw": 0.4,
+      "forecast": 0.3,
+      "forecastRaw": 0.3,
+      "previous": 0.3,
+      "previousRaw": 0.3,
+      "unit": "%"
+    },
+    {
+      "title": "PCE Price Index MoM",
+      "country": "US",
+      "currency": "USD",
+      "importance": 0,
+      "date": "2026-11-25T13:30:00.000Z",
+      "actual": 0.6,
+      "actualRaw": 0.6,
+      "forecast": 0.3,
+      "forecastRaw": 0.3,
+      "previous": 0.5,
+      "previousRaw": 0.5,
+      "unit": "%"
+    },
+    {
+      "title": "GDP Growth Rate QoQ 2nd Est",
+      "country": "US",
+      "currency": "USD",
+      "importance": 1,
+      "date": "2026-11-25T13:30:00.000Z",
+      "actual": 4.3,
+      "actualRaw": 4.3,
+      "forecast": 3.5,
+      "forecastRaw": 3.5,
+      "previous": 1.5,
+      "previousRaw": 1.5,
+      "unit": "%"
+    },
+    {
+      "title": "Initial Jobless Claims",
+      "country": "US",
+      "currency": "USD",
+      "importance": 0,
+      "date": "2026-11-25T13:30:00.000Z",
+      "actual": 189,
+      "actualRaw": 189000,
+      "forecast": 200,
+      "forecastRaw": 200,
+      "previous": 202,
+      "previousRaw": 202000,
+      "unit": ""
+    },
+    {
+      "title": "Inflation Rate MoM",
+      "country": "AU",
+      "currency": "AUD",
+      "importance": 1,
+      "date": "2026-11-24T19:30:00.000Z",
+      "actual": 0.5,
+      "actualRaw": 0.5,
+      "forecast": 0.4,
+      "forecastRaw": 0.4,
+      "previous": 0.8,
+      "previousRaw": 0.8,
+      "unit": "%"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "digestTime": "09:00",
+  "timezone": "Europe/Moscow",
+  "impacts": [
+    "High",
+    "Medium"
+  ],
+  "currencies": [
+    "USD",
+    "EUR",
+    "GBP",
+    "AUD",
+    "JPY",
+    "CAD",
+    "CHF",
+    "CNY",
+    "NZD"
+  ],
+  "reminderMinutes": 15,
+  "sendResults": true,
+  "sendMissingActual": false,
+  "digestCatchUpHours": 3,
+  "weeklyDigestEnabled": true,
+  "weeklyDigestTime": "09:00",
+  "weeklyDigestCatchUpHours": 6,
+  "weeklyIncludeHolidays": true,
+  "quietHours": null,
+  "footer": ""
+}

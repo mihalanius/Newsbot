@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>News Bot — настройки</title>
+<style>
+  :root {
+    --bg: #0f1218;
+    --card: #171c25;
+    --card2: #1e2430;
+    --text: #e8edf5;
+    --muted: #8b97a8;
+    --accent: #4da3ff;
+    --green: #3ddc84;
+    --red: #ff6b6b;
+    --yellow: #ffd166;
+    --border: #2a3240;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.45 "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 18px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: .2px; }
+  h1 small { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; background: var(--muted); }
+  .dot.on { background: var(--green); box-shadow: 0 0 8px rgba(61,220,132,.6); }
+  .dot.dry { background: var(--yellow); box-shadow: 0 0 8px rgba(255,209,102,.5); }
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 12px; background: var(--card2); color: var(--muted); border: 1px solid var(--border); }
+  .badge.ok { color: var(--green); border-color: rgba(61,220,132,.35); }
+  .badge.warn { color: var(--yellow); border-color: rgba(255,209,102,.35); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 14px; font-size: 15px; color: var(--muted); text-transform: uppercase; letter-spacing: .7px; font-weight: 600; }
+  .status-row { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed rgba(255,255,255,.05); font-size: 14px; }
+  .status-row:last-child { border-bottom: 0; }
+  .status-row span:first-child { color: var(--muted); }
+  .status-row b { font-weight: 600; }
+  .field { margin-bottom: 14px; }
+  .field > label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+  input[type=time], input[type=number], input[type=text], select {
+    background: var(--card2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 14px;
+    outline: none;
+    width: 100%;
+    max-width: 260px;
+  }
+  input[type=time]:focus, input[type=number]:focus, input[type=text]:focus, select:focus { border-color: var(--accent); }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  .check { display: flex; align-items: center; gap: 7px; font-size: 14px; cursor: pointer; user-select: none; }
+  .check input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .row-inline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+  button {
+    background: var(--card2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 9px 15px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: .15s;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #07121f; font-weight: 600; }
+  button.primary:hover { filter: brightness(1.1); }
+  button.danger { color: var(--red); }
+  button:disabled { opacity: .5; cursor: default; }
+  pre {
+    background: #0b0e13;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font: 13px/1.5 Consolas, "Courier New", monospace;
+    color: #cfe0f5;
+    margin: 12px 0 0;
+    min-height: 20px;
+    max-height: 420px;
+    overflow: auto;
+  }
+  .msg { font-size: 13px; margin-left: 4px; }
+  .msg.ok { color: var(--green); }
+  .msg.err { color: var(--red); }
+  .footer-note { color: var(--muted); font-size: 12.5px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>News Bot <small>экономический календарь · Forex Factory</small></h1>
+    <div><span class="dot" id="dot"></span><span id="modeText" class="badge">проверка состояния…</span></div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Состояние</h2>
+      <div class="status-row"><span>Канал Telegram</span><b id="stChannel">—</b></div>
+      <div class="status-row"><span>Режим</span><b id="stMode">—</b></div>
+      <div class="status-row"><span>Дайджест сегодня</span><b id="stDigest">—</b></div>
+      <div class="status-row"><span>Недельный дайджест</span><b id="stWeekly">—</b></div>
+      <div class="status-row"><span>Напоминаний сегодня</span><b id="stReminders">—</b></div>
+      <div class="status-row"><span>Результатов сегодня</span><b id="stResults">—</b></div>
+      <div class="status-row"><span>Событий в фиде</span><b id="stEvents">—</b></div>
+      <div class="status-row"><span>Последний тик</span><b id="stTick">—</b></div>
+      <div class="status-row"><span>Ошибка</span><b id="stError">—</b></div>
+    </div>
+
+    <div class="card">
+      <h2>Расписание</h2>
+      <div class="field">
+        <label>Время утреннего дайджеста (МСК)</label>
+        <input type="time" id="digestTime" step="60">
+      </div>
+      <div class="field">
+        <label>Недельный дайджест (в понедельник)</label>
+        <div class="row-inline">
+          <label class="check"><input type="checkbox" id="weeklyEnabled"> включить</label>
+          <input type="time" id="weeklyTime" step="60" style="max-width:130px">
+          <label class="check"><input type="checkbox" id="weeklyHolidays"> праздники</label>
+        </div>
+      </div>
+      <div class="field">
+        <label>Напоминание за … минут до события</label>
+        <input type="number" id="reminderMinutes" min="1" max="120" step="1">
+      </div>
+      <div class="field">
+        <label>Важность событий</label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="impactHigh" checked> 🔴 High</label>
+          <label class="check"><input type="checkbox" id="impactMedium"> 🟡 Medium</label>
+        </div>
+        <div class="hint">Medium можно включать и выключать в любой момент.</div>
+      </div>
+      <div class="field">
+        <label>Тихие часы (напоминания и результаты не шлются)</label>
+        <div class="row-inline">
+          <label class="check"><input type="checkbox" id="quietEnabled"> включить</label>
+          <select id="quietFrom" style="max-width:100px"></select>
+          <span style="color:var(--muted)">—</span>
+          <select id="quietTo" style="max-width:100px"></select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Содержание</h2>
+    <div class="field">
+      <label>Валюты</label>
+      <div class="checks" id="currencyChecks"></div>
+    </div>
+    <div class="field">
+      <label>Что отправлять</label>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="sendResults"> результаты событий (✅/❌)</label>
+        <label class="check"><input type="checkbox" id="sendMissingActual"> «факт не опубликован» через 2 часа</label>
+      </div>
+    </div>
+    <div class="field">
+      <label>Подпись внизу дайджеста (необязательно)</label>
+      <input type="text" id="footer" maxlength="120" placeholder="например: by News Bot">
+    </div>
+    <div class="buttons">
+      <button class="primary" id="saveBtn">Сохранить настройки</button>
+      <button class="danger" id="resetBtn">Сбросить состояние отправки</button>
+      <span class="msg" id="saveMsg"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Ручные тесты</h2>
+    <div class="buttons">
+      <button id="testDigest">Отправить дайджест сейчас</button>
+      <button id="testWeekly">Недельный дайджест</button>
+      <button id="testReminder">Напоминание по ближайшему</button>
+      <button id="testResults">Результаты событий</button>
+      <span class="msg" id="testMsg"></span>
+    </div>
+    <pre id="testOut">Здесь появится текст сообщения (в режиме без токена — без реальной отправки).</pre>
+    <div class="footer-note" id="envNote"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var state = { settings: null, meta: null };
+  var CURRENCIES = [
+    ['USD', '🇺🇸 USD'], ['EUR', '🇪🇺 EUR'], ['GBP', '🇬🇧 GBP'], ['AUD', '🇦🇺 AUD'],
+    ['JPY', '🇯🇵 JPY'], ['CAD', '🇨🇦 CAD'], ['CHF', '🇨🇭 CHF'], ['CNY', '🇨🇳 CNY'], ['NZD', '🇳🇿 NZD']
+  ];
+
+  function $(id) { return document.getElementById(id); }
+
+  function setMsg(el, text, ok) {
+    el.textContent = text || '';
+    el.className = 'msg ' + (ok ? 'ok' : 'err');
+  }
+
+  function fillQuietSelects() {
+    var from = $('quietFrom');
+    var to = $('quietTo');
+    for (var h = 0; h < 24; h++) {
+      var a = document.createElement('option');
+      a.value = String(h); a.textContent = (h < 10 ? '0' : '') + h + ':00';
+      from.appendChild(a);
+      var b = document.createElement('option');
+      b.value = String(h); b.textContent = (h < 10 ? '0' : '') + h + ':00';
+      to.appendChild(b);
+    }
+  }
+
+  function buildCurrencies() {
+    var box = $('currencyChecks');
+    box.innerHTML = '';
+    CURRENCIES.forEach(function (item) {
+      var label = document.createElement('label');
+      label.className = 'check';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = item[0];
+      cb.id = 'cur_' + item[0];
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(' ' + item[1]));
+      box.appendChild(label);
+    });
+  }
+
+  function fillForm(s) {
+    $('digestTime').value = s.digestTime;
+    $('weeklyEnabled').checked = s.weeklyDigestEnabled !== false;
+    $('weeklyTime').value = s.weeklyDigestTime || '09:00';
+    $('weeklyHolidays').checked = s.weeklyIncludeHolidays !== false;
+    $('reminderMinutes').value = s.reminderMinutes;
+    $('impactHigh').checked = s.impacts.indexOf('High') !== -1;
+    $('impactMedium').checked = s.impacts.indexOf('Medium') !== -1;
+    CURRENCIES.forEach(function (item) {
+      $('cur_' + item[0]).checked = s.currencies.indexOf(item[0]) !== -1;
+    });
+    $('sendResults').checked = !!s.sendResults;
+    $('sendMissingActual').checked = !!s.sendMissingActual;
+    $('footer').value = s.footer || '';
+    if (s.quietHours && s.quietHours.length === 2) {
+      $('quietEnabled').checked = true;
+      $('quietFrom').value = String(s.quietHours[0]);
+      $('quietTo').value = String(s.quietHours[1]);
+    } else {
+      $('quietEnabled').checked = false;
+      $('quietFrom').value = '0';
+      $('quietTo').value = '7';
+    }
+  }
+
+  function collectSettings() {
+    var impacts = [];
+    if ($('impactHigh').checked) impacts.push('High');
+    if ($('impactMedium').checked) impacts.push('Medium');
+    var selected = [];
+    CURRENCIES.forEach(function (item) {
+      if ($('cur_' + item[0]).checked) selected.push(item[0]);
+    });
+    var quiet = null;
+    if ($('quietEnabled').checked) quiet = [Number($('quietFrom').value), Number($('quietTo').value)];
+    return {
+      digestTime: $('digestTime').value,
+      weeklyDigestEnabled: $('weeklyEnabled').checked,
+      weeklyDigestTime: $('weeklyTime').value,
+      weeklyIncludeHolidays: $('weeklyHolidays').checked,
+      impacts: impacts,
+      currencies: selected,
+      reminderMinutes: Number($('reminderMinutes').value),
+      sendResults: $('sendResults').checked,
+      sendMissingActual: $('sendMissingActual').checked,
+      quietHours: quiet,
+      footer: $('footer').value
+    };
+  }
+
+  function renderStatus(st) {
+    var dot = $('dot');
+    dot.className = 'dot';
+    if (st.dryRun) dot.className = 'dot dry';
+    else if (st.channelConfigured) dot.className = 'dot on';
+
+    $('modeText').textContent = st.dryRun
+      ? 'режим проверки — сообщения не отправляются'
+      : 'боевой режим — отправка в Telegram';
+    $('modeText').className = 'badge ' + (st.dryRun ? 'warn' : 'ok');
+
+    $('stChannel').textContent = st.channelConfigured ? 'настроен' : 'не настроен (нет токена/ID)';
+    $('stMode').textContent = st.dryRun ? 'без отправки' : 'отправка включена';
+    $('stDigest').textContent = st.state.digestSent ? 'отправлен' : 'ещё нет';
+    $('stWeekly').textContent = st.state.weeklyDigestSent ? 'отправлен' : 'ещё нет';
+    $('stReminders').textContent = String(st.state.remindersToday);
+    $('stResults').textContent = String(st.state.resultsToday);
+    $('stEvents').textContent = String(st.feed.events || 0);
+    $('stTick').textContent = st.lastTickAt ? new Date(st.lastTickAt).toLocaleTimeString('ru-RU') : '—';
+    $('stError').textContent = st.lastTickError || '—';
+    $('stError').style.color = st.lastTickError ? 'var(--red)' : '';
+
+    $('envNote').textContent = st.dryRun
+      ? 'TELEGRAM_TOKEN / TELEGRAM_CHANNEL_ID не заданы (или DRY_RUN=1): бот не отправляет сообщения, а показывает их здесь. После заполнения .env перезапустите процесс.'
+      : 'Сообщения уходят в Telegram-канал из .env.';
+  }
+
+  async function loadStatus() {
+    try {
+      var res = await fetch('/api/status', { cache: 'no-store' });
+      var st = await res.json();
+      renderStatus(st);
+    } catch (e) {
+      $('modeText').textContent = 'нет связи с ботом';
+      $('modeText').className = 'badge';
+    }
+  }
+
+  async function loadSettings() {
+    var res = await fetch('/api/settings', { cache: 'no-store' });
+    var data = await res.json();
+    state.settings = data.settings;
+    state.meta = data.meta;
+    fillForm(data.settings);
+    if (data.meta && data.meta.dryRun) {
+      $('envNote').textContent = 'Режим проверки: сообщения не отправляются. Заполните .env и перезапустите бота.';
+    }
+  }
+
+  async function save() {
+    var btn = $('saveBtn');
+    btn.disabled = true;
+    setMsg($('saveMsg'), 'сохранение…', true);
+    try {
+      var res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(collectSettings())
+      });
+      var data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'ошибка сохранения');
+      state.settings = data.settings;
+      fillForm(data.settings);
+      setMsg($('saveMsg'), 'сохранено', true);
+      loadStatus();
+    } catch (e) {
+      setMsg($('saveMsg'), e.message, false);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function pretend(kind) {
+    var out = $('testOut');
+    var msg = $('testMsg');
+    out.textContent = 'запрос…';
+    setMsg(msg, '', true);
+    try {
+      var res = await fetch('/api/pretend/' + kind, { method: 'POST' });
+      var data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'ошибка');
+      out.textContent = data.text || '(пусто)';
+      setMsg(msg, data.dryRun ? 'сформировано (без отправки)' : 'отправлено', true);
+    } catch (e) {
+      out.textContent = '';
+      setMsg(msg, e.message, false);
+    }
+  }
+
+  async function resetState() {
+    if (!window.confirm('Сбросить отметки об отправке? После этого бот может повторно отправить дайджест/напоминания за сегодня.')) return;
+    try {
+      await fetch('/api/reset', { method: 'POST' });
+      setMsg($('saveMsg'), 'состояние сброшено', true);
+      loadStatus();
+    } catch (e) {
+      setMsg($('saveMsg'), e.message, false);
+    }
+  }
+
+  fillQuietSelects();
+  buildCurrencies();
+
+  $('saveBtn').addEventListener('click', save);
+  $('resetBtn').addEventListener('click', resetState);
+  $('testDigest').addEventListener('click', function () { pretend('digest'); });
+  $('testWeekly').addEventListener('click', function () { pretend('weekly'); });
+  $('testReminder').addEventListener('click', function () { pretend('reminder'); });
+  $('testResults').addEventListener('click', function () { pretend('results'); });
+
+  loadSettings()
+    .then(loadStatus)
+    .catch(function (e) {
+      $('envNote').textContent = 'Не удалось загрузить настройки: ' + e.message;
+    });
+  setInterval(loadStatus, 10000);
+})();
+</script>
+</body>
+</html>

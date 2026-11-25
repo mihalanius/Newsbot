@@ -1,0 +1,4 @@
+.env
+data/state.json
+logs/
+node_modules/
