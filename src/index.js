@@ -109,7 +109,8 @@ async function checkDigest(events, now) {
     return;
   }
 
-  const text = format.formatDigest(events, now, settings);
+  let text = format.formatDigest(events, now, settings);
+  if (!text) text = format.formatHolidayDigest(events, now, settings);
   if (!text) {
     state.digestSent = true;
     saveState();
@@ -515,7 +516,8 @@ function buildStatus() {
 async function pretendDigest() {
   const feed = await calendar.getEvents({ force: true });
   if (!feed.events.length) throw new Error('Календарь пуст: ' + (feed.error || 'нет событий'));
-  const text = format.formatDigest(feed.events, Date.now(), settings);
+  let text = format.formatDigest(feed.events, Date.now(), settings);
+  if (!text) text = format.formatHolidayDigest(feed.events, Date.now(), settings);
   if (!text) throw new Error('На сегодня нет событий по текущему фильтру');
   const sent = await sendText(text, { kind: 'pretend-digest' });
   return { ok: true, dryRun: sent.dryRun, text: text };

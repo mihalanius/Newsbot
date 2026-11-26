@@ -133,7 +133,8 @@ async function sendDaily(ctx, chatId, user) {
     await ctx.reply(chatId, data.error ? 'Не удалось получить календарь, попробуйте позже.' : 'На сегодня событий нет.');
     return;
   }
-  const text = format.formatDigest(data.events, ctx.now(), settingsFor(user), optionsFor(user));
+  let text = format.formatDigest(data.events, ctx.now(), settingsFor(user), optionsFor(user));
+  if (!text) text = format.formatHolidayDigest(data.events, ctx.now(), settingsFor(user), optionsFor(user));
   await ctx.reply(chatId, text || 'На сегодня событий нет.');
 }
 

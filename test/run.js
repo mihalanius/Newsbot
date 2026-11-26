@@ -193,6 +193,14 @@ check('formatDigest: выключенный Medium скрывает средни
   assert.ok(text.indexOf('Розничные продажи') === -1);
 });
 
+check('formatHolidayDigest: праздник вместо пустого дня', function () {
+  const holidayDay = Date.UTC(2026, 10, 26, 6, 0); // 26.11.2026, 09:00 МСК
+  const text = format.formatHolidayDigest(events, holidayDay, settings);
+  assert.ok(text && text.indexOf('Праздничный день') !== -1);
+  assert.ok(text.indexOf('(UTC +3):') !== -1);
+  assert.strictEqual(format.formatHolidayDigest(events, MSK_16_30_WED, settings), null);
+});
+
 check('formatReminder', function () {
   const ev = events.filter(function (e) { return e.title === 'CPI m/m'; })[0];
   const text = format.formatReminder([ev], settings);
@@ -403,6 +411,18 @@ checkAsync('bot: /daily_news в UTC+0', async function () {
   const text = sent[sent.length - 1].text;
   assert.ok(text.indexOf('(UTC +0):') !== -1);
   assert.ok(text.indexOf('- <b>13:30</b>') !== -1);
+});
+
+checkAsync('bot: /daily_news в праздник', async function () {
+  const u = memUsers();
+  const sent = [];
+  const ctx = makeCtx(u, sent, feedEvents());
+  ctx.now = function () {
+    return Date.UTC(2026, 10, 26, 6, 0); // 26.11.2026, 09:00 МСК
+  };
+  await bot.handleUpdate({ message: { chat: { id: 6 }, text: '/daily_news' } }, ctx);
+  const text = sent[sent.length - 1].text;
+  assert.ok(text.indexOf('Праздничный день') !== -1);
 });
 
 checkAsync('bot: ежедневная рассылка в 09:00', async function () {

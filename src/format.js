@@ -146,6 +146,32 @@ function formatDigest(events, nowMs, settings, options) {
   return text;
 }
 
+function formatHolidayDigest(events, nowMs, settings, options) {
+  const o = resolveOptions(options);
+  const dayStr = util.dateStrAt(nowMs, o.offsetMinutes);
+  const holidays = events.filter(function (ev) {
+    return isHoliday(ev) && util.dateStrAt(ev.ms, o.offsetMinutes) === dayStr;
+  });
+  if (!holidays.length) return null;
+
+  const lines = sortByTime(holidays).map(function (ev) {
+    return holidayLine(ev);
+  });
+  return (
+    bold(
+      'Ключевые события ' +
+        util.weekdayAt(nowMs, o.offsetMinutes) +
+        ' - ' +
+        util.formatDateAt(nowMs, o.offsetMinutes) +
+        ' (' +
+        o.label +
+        '):'
+    ) +
+    '\n\n' +
+    lines.join('\n')
+  );
+}
+
 function formatReminder(events, settings, options) {
   const o = resolveOptions(options);
   const list = sortByTime(events);
@@ -301,6 +327,7 @@ module.exports = {
   sortByTime: sortByTime,
   eventName: eventName,
   formatDigest: formatDigest,
+  formatHolidayDigest: formatHolidayDigest,
   formatReminder: formatReminder,
   formatResults: formatResults,
   formatMissing: formatMissing,
