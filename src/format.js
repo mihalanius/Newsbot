@@ -205,6 +205,7 @@ function formatReminder(events, settings, options) {
 
 function formatResults(events, options) {
   const o = resolveOptions(options);
+  const releaseTime = options && options.releaseTime ? String(options.releaseTime) : '';
   const list = sortByTime(events);
   if (!list.length) return null;
 
@@ -230,7 +231,11 @@ function formatResults(events, options) {
     );
   });
 
-  return bold('❗ Результаты событий:') + '\n\n' + blocks.join('\n\n');
+  return (
+    bold('❗ Результаты событий' + (releaseTime ? ' на ' + releaseTime : '') + ':') +
+    '\n\n' +
+    blocks.join('\n\n')
+  );
 }
 
 function formatMissing(events, options) {

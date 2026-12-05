@@ -17,6 +17,7 @@ const store = require('../src/store');
 const config = require('../src/config');
 const match = require('../src/match');
 const bot = require('../src/bot');
+const results = require('../src/results');
 
 let tests = 0;
 const asyncChecks = [];
@@ -223,6 +224,24 @@ check('formatResults: ✅ / ❌ / ⚪', function () {
   assert.ok(text.indexOf('Факт: 0.5% ❌') !== -1);
   assert.ok(text.indexOf('Факт: 3.6% ✅') !== -1);
   assert.ok(text.indexOf('Факт: 0.4% ⚪') !== -1);
+
+  const withTime = format.formatResults([cpi], { releaseTime: '16:30' });
+  assert.ok(withTime.indexOf('<b>❗ Результаты событий на 16:30:</b>') === 0);
+});
+
+check('results.groupReady: группировка по минуте релиза', function () {
+  const t = util.parseMskDateTime('2026-11-25', '16:30');
+  const list = [
+    { key: 'a', ms: t },
+    { key: 'b', ms: t + 30000 },
+    { key: 'c', ms: t + 15 * 60 * 1000 }
+  ];
+  assert.strictEqual(results.groupReady(list, t + 4 * 60 * 1000, 5 * 60 * 1000).length, 0);
+  const ready = results.groupReady(list, t + 5 * 60 * 1000, 5 * 60 * 1000);
+  assert.strictEqual(ready.length, 1);
+  assert.strictEqual(ready[0].events.length, 2);
+  assert.strictEqual(ready[0].minute, Math.floor(t / 60000));
+  assert.strictEqual(results.groupReady(list, t + 20 * 60 * 1000, 5 * 60 * 1000).length, 2);
 });
 
 check('formatWeeklyDigest: понедельник, дни, праздник', function () {

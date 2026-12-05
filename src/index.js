@@ -9,6 +9,7 @@ const calendar = require('./calendar');
 const details = require('./details');
 const format = require('./format');
 const match = require('./match');
+const resultsHelper = require('./results');
 const store = require('./store');
 const telegram = require('./telegram');
 const util = require('./util');
@@ -237,53 +238,80 @@ async function checkReminders(events, now) {
 }
 
 async function checkResults(events, now) {
+  if (!settings.sendResults) return;
+
   const allowed = format.filterAllowed(events, settings);
   const pending = [];
+  const old = [];
 
   for (let i = 0; i < allowed.length; i++) {
     const ev = allowed[i];
     if (store.isMarked(state, 'reported', ev.key)) continue;
     const age = now - ev.ms;
     if (age <= 0) continue;
-    if (age > RESULT_WINDOW_MS) {
-      if (!runtime.dryRun) store.mark(state, 'reported', ev.key, now);
-      if (settings.sendMissingActual && !inQuiet(now)) pending.push(ev);
-      continue;
+    if (age > RESULT_WINDOW_MS) old.push(ev);
+    else pending.push(ev);
+  }
+
+  // События старше 2 часов закрываем (по настройке — сообщением «факт не опубликован»).
+  if (old.length) {
+    if (!runtime.dryRun) {
+      old.forEach(function (ev) {
+        store.mark(state, 'reported', ev.key, now);
+      });
+      saveState();
     }
-    pending.push(ev);
+    if (settings.sendMissingActual && !inQuiet(now)) {
+      try {
+        const text = format.formatMissing(old);
+        if (text) await sendText(text, { kind: 'missing' });
+      } catch (e) {
+        lastTickError = e.message;
+        log('ERROR нет факта:', e.message);
+      }
+    }
   }
 
   if (!pending.length) return;
 
-  const byDate = {};
-  for (let i = 0; i < pending.length; i++) {
-    const ev = pending[i];
-    const dateStr = util.mskDateStr(ev.ms);
-    if (!byDate[dateStr]) byDate[dateStr] = [];
-    byDate[dateStr].push(ev);
-  }
+  // Группируем по минуте релиза; отправляем через 5 минут после неё.
+  const ready = resultsHelper.groupReady(pending, now, resultsHelper.RESULT_DELAY_MS);
+  if (!ready.length) return;
 
-  const found = [];
-  const dates = Object.keys(byDate);
-  for (let i = 0; i < dates.length; i++) {
-    const dateStr = dates[i];
-    let actuals;
+  const dates = {};
+  ready.forEach(function (group) {
+    group.events.forEach(function (ev) {
+      dates[util.mskDateStr(ev.ms)] = true;
+    });
+  });
+
+  const actualsByDate = {};
+  const dateList = Object.keys(dates);
+  for (let i = 0; i < dateList.length; i++) {
+    const dateStr = dateList[i];
     try {
-      actuals = await details.getActuals(dateStr);
+      actualsByDate[dateStr] = await details.getActuals(dateStr);
     } catch (e) {
       lastTickError = e.message;
       if (!lastDetailsWarnAt || now - lastDetailsWarnAt > 5 * 60 * 1000) {
         lastDetailsWarnAt = now;
         log('WARN факты ' + dateStr + ':', e.message);
       }
-      continue;
     }
-    const list = byDate[dateStr];
-    for (let j = 0; j < list.length; j++) {
-      const ev = list[j];
+  }
+
+  for (let i = 0; i < ready.length; i++) {
+    const group = ready[i];
+    const dateStr = util.mskDateStr(group.events[0].ms);
+    const actuals = actualsByDate[dateStr];
+    if (!actuals) continue;
+
+    const enriched = [];
+    for (let j = 0; j < group.events.length; j++) {
+      const ev = group.events[j];
       const a = findActual(ev, actuals);
       if (a && a.actual) {
-        found.push(
+        enriched.push(
           Object.assign({}, ev, {
             actual: a.actual,
             previous: ev.previous || a.previous,
@@ -293,62 +321,53 @@ async function checkResults(events, now) {
         );
       }
     }
-  }
+    if (!enriched.length) continue;
 
-  if (found.length) {
+    const complete = enriched.length === group.events.length;
+    const gracePassed =
+      now >=
+      group.minute * 60000 + resultsHelper.RESULT_DELAY_MS + resultsHelper.RESULT_GRACE_MS;
+    if (!complete && !gracePassed) continue;
+
+    const releaseTime = util.mskParts(group.minute * 60000).timeStr;
+
     if (inQuiet(now)) {
       if (!runtime.dryRun) {
-        found.forEach(function (ev) { store.mark(state, 'reported', ev.key, now); });
+        group.events.forEach(function (ev) {
+          store.mark(state, 'reported', ev.key, now);
+        });
         saveState();
       }
-      log('Тихие часы: результаты не отправлены (' + found.length + ')');
-    } else {
-      const text = format.formatResults(found);
-      if (runtime.dryRun) {
-        await sendText(text, { kind: 'results' });
-      } else {
-        try {
-          const sent = await sendText(text, { kind: 'results' });
-          if (sent.ok) {
-            found.forEach(function (ev) { store.mark(state, 'reported', ev.key, now); });
-            saveState();
-            log('Результаты отправлены: ' + found.length);
-          }
-        } catch (e) {
-          lastTickError = e.message;
-          log('ERROR результаты:', e.message);
-        }
-      }
+      log('Тихие часы: результаты не отправлены (' + group.events.length + ')');
+      continue;
     }
-  }
 
-  const missing = pending.filter(function (ev) {
-    return found.every(function (f) { return f.key !== ev.key; }) && now - ev.ms > RESULT_WINDOW_MS;
-  });
-  if (!missing.length) return;
+    const text = format.formatResults(enriched, { releaseTime: releaseTime });
+    if (runtime.dryRun) {
+      await sendText(text, { kind: 'results' });
+      continue;
+    }
 
-  if (runtime.dryRun) {
-    const text = format.formatMissing(missing);
-    if (text) await sendText(text, { kind: 'missing' });
-    return;
-  }
-
-  if (settings.sendMissingActual && !inQuiet(now)) {
     try {
-      const text = format.formatMissing(missing);
-      const sent = await sendText(text, { kind: 'missing' });
+      const sent = await sendText(text, { kind: 'results' });
       if (sent.ok) {
-        missing.forEach(function (ev) { store.mark(state, 'reported', ev.key, now); });
+        // Помечаем все события релиза, чтобы не присылать второе сообщение с опоздавшими фактами.
+        group.events.forEach(function (ev) {
+          store.mark(state, 'reported', ev.key, now);
+        });
         saveState();
-        log('Отправлено «факт не опубликован»: ' + missing.length);
+        log(
+          'Результаты на ' +
+            releaseTime +
+            ' отправлены: ' +
+            enriched.length +
+            (complete ? '' : ' (без факта: ' + (group.events.length - enriched.length) + ')')
+        );
       }
     } catch (e) {
       lastTickError = e.message;
-      log('ERROR нет факта:', e.message);
+      log('ERROR результаты:', e.message);
     }
-  } else {
-    missing.forEach(function (ev) { store.mark(state, 'reported', ev.key, now); });
-    saveState();
   }
 }
 
